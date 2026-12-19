@@ -16,9 +16,9 @@ html.js-ready .static-links { display: none; }
 .focus-panel dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 20px 0; font-size: .9rem; }
 .focus-panel dt { color: #66717f; }
 .focus-panel dd { margin: 0; }
-.card, .static-card { --icon-edge: #faf9f6; --icon-tint: #e4e7ed; --card-ink: #171b21; --tile-icon-size: 16px; position: absolute; display: flex; align-items: center; gap: 0; padding: 0; border-radius: 999px; overflow: hidden; color: var(--card-ink); background: linear-gradient(90deg, var(--icon-edge) var(--tile-icon-size), var(--icon-tint) 100%); border: 1px solid rgba(35, 39, 47, .14); box-shadow: 0 4px 14px rgba(35, 39, 47, .08); transition: border-color 160ms ease, box-shadow 160ms ease, scale 160ms ease, opacity 160ms ease; transform-origin: 50% center; will-change: transform, scale; }
+.card, .static-card { --icon-edge: #faf9f6; --icon-tint: #e4e7ed; --card-ink: #171b21; --tile-icon-size: 16px; position: absolute; display: flex; align-items: center; gap: 0; padding: 0; border-radius: 999px; overflow: hidden; color: var(--card-ink); background: linear-gradient(90deg, var(--icon-edge) var(--tile-icon-size), var(--icon-tint) 100%); border: 1px solid rgba(35, 39, 47, .14); box-shadow: 0 4px 14px rgba(35, 39, 47, .08); transition: border-color 160ms ease, box-shadow 160ms ease, height 160ms ease, margin-top 160ms ease, font-size 160ms ease, opacity 160ms ease; transform-origin: 50% center; will-change: transform, scale; }
 .card[data-focused="true"] { border-color: #476f97; box-shadow: 0 0 0 3px rgba(71, 111, 151, .3), 0 7px 20px rgba(35, 39, 47, .14); }
-.card[data-tier="m"] { --tile-icon-size: 34px; scale: 1.14; z-index: 2; height: 40px; transform-origin: 0 50%; }
+.card[data-tier="m"] { --tile-icon-size: 40px; z-index: 2; height: 48px !important; margin-top: -4px; font-size: 1.1em; }   /* grown in size, not with scale: scale would multiply the engine's translate and move the pill off the path */
 .card[data-tier="m"] .url { display: none; }
 .card[data-tier="s"], .card[data-tier="l"] { scale: 1; }
 .card .icon-well { position: relative; width: var(--tile-icon-size); height: 100%; flex: 0 0 var(--tile-icon-size); background: #faf9f6; }

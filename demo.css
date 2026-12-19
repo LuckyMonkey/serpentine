@@ -120,7 +120,7 @@ pre {
     0 20px 40px rgba(78, 59, 28, 0.08),
     inset 0 1px 0 rgba(255, 255, 255, 0.72);
   will-change: transform;
-  transition: scale 160ms ease-out, opacity 160ms ease-out;
+  transition: height 160ms ease-out, margin-top 160ms ease-out, font-size 160ms ease-out, opacity 160ms ease-out;
 }
 
 .serpentine-card::before {
@@ -247,7 +247,7 @@ pre {
 .serpentine-card[data-tier="s"] .demo-icon, .serpentine-card[data-tier="l"] .demo-icon { width: 16px; height: 16px; }
 .serpentine-card[data-tier="s"] .demo-card-description { display: none; }
 .serpentine-card[data-tier="l"] .demo-card-description { display: none; }
-.serpentine-card[data-tier="m"] { scale: 1.14; z-index: 2; height: 40px; transform-origin: 0 50%; }
+.serpentine-card[data-tier="m"] { z-index: 2; height: 48px !important; margin-top: -4px; font-size: 1.1em; }   /* grown, not scaled: scale multiplies the engine's translate */
 .serpentine-card[data-tier="m"] .demo-card-description { display: none; }
 .serpentine-card[data-tier="m"] .demo-icon { width: 28px; height: 28px; }
 .serpentine-card[data-tier="m"] .demo-icon { width: 36px; height: 36px; }
