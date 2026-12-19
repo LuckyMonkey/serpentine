@@ -233,3 +233,29 @@ pre {
     grid-template-columns: 1fr;
   }
 }
+
+.serpentine-stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 40%); gap: 18px; }
+.demo-board { position: relative; min-width: 0; min-height: 0; }
+.demo-focus-panel { align-self: center; padding: 24px; border: 1px solid rgba(47, 35, 19, .25); background: rgba(255, 252, 246, .78); box-shadow: 0 18px 42px rgba(78, 59, 28, .1); transition: opacity 150ms ease; }
+.demo-focus-visual { width: 100%; height: 170px; display: block; object-fit: cover; border: 1px solid rgba(47, 35, 19, .14); background: linear-gradient(135deg, #d8e1ec, #f5d7b5); margin-bottom: 16px; }
+.demo-focus-panel h2 { margin: 0; font-size: 1.8rem; }
+.demo-focus-host, .demo-focus-facts { color: rgba(22, 19, 15, .62); }
+.demo-focus-panel p { line-height: 1.45; }
+.serpentine-card[data-tier="s"] { border-radius: 999px; padding: 7px 10px; }
+.serpentine-card[data-tier="s"] .demo-icon { width: 20px; height: 20px; }
+.serpentine-card[data-tier="s"] .demo-card-description { display: none; }
+.serpentine-card[data-tier="m"] .demo-icon { width: 48px; height: 48px; }
+.serpentine-card[data-tier="l"] .demo-icon { width: 58px; height: 58px; }
+.serpentine-card[data-focused="true"] { outline: 3px solid rgba(62, 91, 123, .45); outline-offset: 3px; }
+.demo-icon { position: relative; flex: 0 0 48px; height: 100%; display: grid; place-items: center; background: rgba(255, 255, 255, .7); }
+.demo-icon img { width: 100%; height: 100%; object-fit: contain; image-rendering: crisp-edges; }
+.demo-card-copy { min-width: 0; padding: 0 12px; }
+.demo-card-name, .demo-card-description { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.demo-card-name { font-weight: 700; }
+.demo-card-description { margin-top: 5px; font-size: .85rem; color: rgba(22, 19, 15, .66); }
+@media (max-width: 759px) {
+  .serpentine-stage { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .demo-focus-panel { grid-row: 1; }
+  .demo-board { grid-row: 2; }
+}
+@media (prefers-reduced-motion: reduce) { .demo-focus-panel, .serpentine-card { transition: none; } }

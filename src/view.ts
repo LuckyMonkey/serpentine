@@ -1,16 +1,33 @@
 import { resolvePlacements } from './engine/constraints';
 import { computeResponsiveLayout } from './layout';
 import { SlotMotion, WheelSteps } from './motion';
+import { focusIndexAfterStep, tierFor } from './cards';
 
-export function mountSerpentine(element: HTMLElement, cards: HTMLElement[], onStatus?: (first: number, last: number, total: number) => void) {
+export interface SerpentineView {
+  step: (steps: number) => boolean;
+  focus: (index: number) => boolean;
+  motion: SlotMotion;
+  destroy: () => void;
+}
+
+export function mountSerpentine(
+  element: HTMLElement,
+  cards: HTMLElement[],
+  onStatus?: (first: number, last: number, total: number) => void,
+  onFocus?: (index: number) => void
+): SerpentineView {
   const motion = new SlotMotion();
   const wheel = new WheelSteps();
   let layout = computeResponsiveLayout(element.clientWidth, element.clientHeight, cards.length);
   let frame = 0;
   let destroyed = false;
+  let focusIndex = 0;
+  let focusInitialized = false;
+  const hoverTimers = new Map<HTMLElement, number>();
   const preference = matchMedia('(prefers-reduced-motion: reduce)');
   const abort = new AbortController();
   const { signal } = abort;
+  if (element.tabIndex < 0) element.tabIndex = 0;
 
   function paint() {
     const focused = document.activeElement;
@@ -28,6 +45,8 @@ export function mountSerpentine(element: HTMLElement, cards: HTMLElement[], onSt
       card.style.pointerEvents = opacity === 1 ? 'auto' : 'none';
       card.tabIndex = opacity === 1 ? 0 : -1;
       card.setAttribute('aria-hidden', String(opacity !== 1));
+      card.dataset.tier = tierFor(p.itemIndex, focusIndex, layout.path.slots.map(slot => slot.col));
+      card.dataset.focused = String(p.itemIndex === focusIndex);
       if (focused === card && opacity !== 1) element.focus({ preventScroll: true });
     }
     cards.forEach((card, index) => {
@@ -36,6 +55,8 @@ export function mountSerpentine(element: HTMLElement, cards: HTMLElement[], onSt
       card.style.pointerEvents = 'none';
       card.tabIndex = -1;
       card.setAttribute('aria-hidden', 'true');
+      card.dataset.tier = tierFor(index, focusIndex, layout.path.slots.map(slot => slot.col));
+      card.dataset.focused = String(index === focusIndex);
       if (focused === card) element.focus({ preventScroll: true });
     });
     element.dataset.offset = String(motion.position);
@@ -53,8 +74,22 @@ export function mountSerpentine(element: HTMLElement, cards: HTMLElement[], onSt
   }
 
   function step(steps: number) {
+    const before = motion.target;
     if (!motion.moveBy(steps, performance.now())) return false;
+    const nextFocus = focusIndexAfterStep(focusIndex, before, motion.target, cards.length);
+    if (nextFocus !== focusIndex) setFocus(nextFocus);
     if (!frame) frame = requestAnimationFrame(tick);
+    return true;
+  }
+
+  function setFocus(index: number) {
+    if (!cards.length) return false;
+    const next = Math.max(0, Math.min(cards.length - 1, Math.trunc(index)));
+    if (next === focusIndex && focusInitialized) return false;
+    focusIndex = next;
+    focusInitialized = true;
+    onFocus?.(focusIndex);
+    paint();
     return true;
   }
 
@@ -101,6 +136,35 @@ export function mountSerpentine(element: HTMLElement, cards: HTMLElement[], onSt
     if (steps[event.key] && step(steps[event.key])) event.preventDefault();
   }, { signal });
 
+  element.addEventListener('focus', event => {
+    const card = (event.target as HTMLElement).closest?.('.card');
+    if (card) {
+      const index = cards.indexOf(card as HTMLElement);
+      if (index >= 0) setFocus(index);
+    }
+  }, { capture: true, signal });
+
+  element.addEventListener('pointerover', event => {
+    const card = (event.target as HTMLElement).closest?.('.card') as HTMLElement | null;
+    if (!card || !cards.includes(card)) return;
+    const previous = hoverTimers.get(card);
+    if (previous !== undefined) window.clearTimeout(previous);
+    const timer = window.setTimeout(() => setFocus(cards.indexOf(card)), 120);
+    hoverTimers.set(card, timer);
+  }, { signal });
+  element.addEventListener('pointerout', event => {
+    const card = (event.target as HTMLElement).closest?.('.card') as HTMLElement | null;
+    const related = event.relatedTarget as Node | null;
+    if (!card || (related && card.contains(related))) return;
+    const timer = hoverTimers.get(card);
+    if (timer !== undefined) window.clearTimeout(timer);
+    hoverTimers.delete(card);
+  }, { signal });
+  element.addEventListener('pointerdown', event => {
+    const card = (event.target as HTMLElement).closest?.('.card') as HTMLElement | null;
+    if (card) setFocus(cards.indexOf(card));
+  }, { signal });
+
   let touch: { id: number; y: number; originY: number; moved: boolean } | null = null;
   let suppressClickUntil = 0;
   element.addEventListener('pointerdown', event => {
@@ -139,5 +203,6 @@ export function mountSerpentine(element: HTMLElement, cards: HTMLElement[], onSt
   observer.observe(element);
   resize();
   updatePreference();
-  return { step, motion, destroy() { destroyed = true; abort.abort(); observer.disconnect(); cancelAnimationFrame(frame); } };
+  if (cards.length && !focusInitialized) setFocus(0);
+  return { step, focus: setFocus, motion, destroy() { destroyed = true; abort.abort(); hoverTimers.forEach(timer => window.clearTimeout(timer)); observer.disconnect(); cancelAnimationFrame(frame); } };
 }

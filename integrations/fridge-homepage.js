@@ -1,4 +1,4 @@
-import { mountSerpentine } from '../src/index.ts';
+import { formatLastVisited, mountSerpentine, normalizeCard } from '../src/index.ts';
 import { faviconPalette } from '../src/favicon.ts';
 
 const palettes = new Map();
@@ -17,27 +17,76 @@ function colorFromIcon(image, card) {
     card.style.setProperty('--icon-edge', palette.edge);
     card.style.setProperty('--icon-tint', palette.tint);
     card.style.setProperty('--card-ink', palette.ink);
-    card.dataset.palette = 'favicon';
-  } catch {
-    // Cross-origin or undecodable icons keep the neutral, readable default.
+  } catch { /* Cross-origin or undecodable icons retain the neutral palette. */ }
+}
+
+function hostOf(url) {
+  try { return new URL(url, window.location.href).hostname; } catch { return url; }
+}
+
+function fact(key, value) {
+  const fragment = document.createDocumentFragment();
+  const term = document.createElement('dt');
+  term.textContent = key;
+  const detail = document.createElement('dd');
+  detail.textContent = value;
+  fragment.append(term, detail);
+  return fragment;
+}
+
+function makeFocusPanel(panel, data) {
+  if (!data) { panel.hidden = true; panel.replaceChildren(); return; }
+  panel.classList.add('is-changing');
+  window.requestAnimationFrame(() => panel.classList.remove('is-changing'));
+  panel.hidden = false;
+  const visual = document.createElement(data.screenshot || data.icon ? 'img' : 'div');
+  visual.className = 'focus-visual';
+  if (visual instanceof HTMLImageElement) {
+    visual.src = data.screenshot || data.icon;
+    visual.alt = data.screenshot ? `Screenshot of ${data.name}` : `${data.name} icon`;
+  } else {
+    visual.textContent = data.name.slice(0, 1).toUpperCase();
+    visual.setAttribute('aria-hidden', 'true');
   }
+  const title = document.createElement('h2');
+  title.textContent = data.name;
+  const host = document.createElement('p');
+  host.className = 'focus-host';
+  host.textContent = hostOf(data.url);
+  const description = document.createElement('p');
+  description.className = 'focus-description';
+  description.textContent = data.description || 'No description provided.';
+  const facts = document.createElement('dl');
+  const visited = formatLastVisited(data.lastVisited);
+  if (visited) facts.append(fact('Last visited', visited));
+  if (data.visits !== undefined) facts.append(fact('Visits', String(data.visits)));
+  Object.entries(data.meta || {}).forEach(([key, value]) => facts.append(fact(key, value)));
+  const link = document.createElement('a');
+  link.className = 'focus-url';
+  link.href = data.url;
+  link.textContent = data.url;
+  panel.replaceChildren(visual, title, host, description, facts, link);
 }
 
 const root = document.getElementById('serpentine-root');
-const links = JSON.parse(document.getElementById('homepage-links')?.textContent || '[]');
+const source = JSON.parse(document.getElementById('homepage-links')?.textContent || '[]');
+const data = source.map(item => normalizeCard({ ...item, url: item.url || item.link }));
 const shell = document.createElement('nav');
 shell.className = 'shell';
 shell.tabIndex = 0;
 shell.setAttribute('aria-label', 'Fridge links. Use the wheel or arrow keys to move one position.');
+const panel = document.createElement('aside');
+panel.className = 'focus-panel';
+panel.setAttribute('aria-live', 'polite');
 const board = document.createElement('div');
 board.className = 'cards';
 const hint = document.createElement('p');
 hint.className = 'hint';
-const cards = links.map(item => {
+const cards = data.map(item => {
   const card = document.createElement('a');
   card.className = 'card';
-  card.href = item.link;
-  card.title = item.link;
+  card.href = item.url;
+  card.title = item.url;
   const icon = document.createElement('span');
   icon.className = 'icon-well';
   icon.setAttribute('aria-hidden', 'true');
@@ -49,27 +98,28 @@ const cards = links.map(item => {
   image.addEventListener('error', () => {
     const fallback = document.createElement('span');
     fallback.className = 'icon-fallback';
-    fallback.textContent = (item.name || item.host || '?').trim().slice(0, 1).toUpperCase();
+    fallback.textContent = (item.name || '?').trim().slice(0, 1).toUpperCase();
     icon.replaceChildren(fallback);
   }, { once: true });
-  image.src = item.favicon;
+  if (item.favicon) image.src = item.favicon;
   icon.append(image);
   const copy = document.createElement('span');
   copy.className = 'copy';
   const name = document.createElement('span');
   name.className = 'name';
   name.textContent = item.name;
-  const url = document.createElement('span');
-  url.className = 'url';
-  url.textContent = item.description || item.url || item.host || item.link;
-  copy.append(name, url);
+  const description = document.createElement('span');
+  description.className = 'url';
+  description.textContent = item.description || hostOf(item.url);
+  copy.append(name, description);
   card.append(icon, copy);
   board.append(card);
   return card;
 });
-shell.append(board, hint);
+shell.append(panel, board, hint);
 root.replaceChildren(shell);
-mountSerpentine(shell, cards, (first, last, total) => {
+const view = mountSerpentine(board, cards, (first, last, total) => {
   hint.textContent = !total ? 'no links' : last - first + 1 === total ? 'all links visible' : `${first}–${last} of ${total} · wheel or ↑ ↓ to move`;
-});
+}, index => makeFocusPanel(panel, data[index]));
+if (data.length) makeFocusPanel(panel, data[0]);
 document.documentElement.classList.add('js-ready');
