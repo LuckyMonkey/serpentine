@@ -1,0 +1,99 @@
+/* UI2: fridge.local's cards with the focus-tiers details. Every rule is scoped to #serpentine-root: host pages
+   (go) have their own .card. The engine positions cards with transform and lifts them with the translate property;
+   never use the scale property on a card (it would multiply the engine's translate). */
+html.js-ready #serpentine-root .static-links { display: none; }
+#serpentine-root { position: relative; min-height: 360px; }
+#serpentine-root .shell { display: grid; grid-template-columns: minmax(0, 1fr) clamp(260px, 26%, 380px); grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 0 20px; height: 100%; }
+#serpentine-root .search { grid-column: 1; grid-row: 1; justify-self: center; width: min(560px, 90%); margin: 4px 0 6px; padding: 10px 20px;
+  border: 1px solid rgba(35, 39, 47, .16); border-radius: 999px; background: rgba(255, 255, 255, .86); color: #1d222a; font: inherit; font-size: 1rem;
+  box-shadow: 0 4px 14px rgba(35, 39, 47, .06); outline: none; }
+#serpentine-root .search:focus { border-color: #476f97; box-shadow: 0 0 0 3px rgba(71, 111, 151, .22); }
+#serpentine-root .track { grid-column: 1; grid-row: 2; position: relative; min-width: 0; min-height: 0; }
+#serpentine-root .cards { position: absolute; inset: 0; outline: none; }
+#serpentine-root .cards:focus-visible { outline: 2px solid #476f97; outline-offset: -3px; border-radius: 14px; }
+#serpentine-root .hint { grid-column: 1 / -1; grid-row: 3; margin: 0; padding: 2px 4px 6px; color: #5c6470; font-size: .78rem; font-variant-numeric: tabular-nums; }
+
+/* ---- cards (fridge.local UI1) ---- */
+#serpentine-root .card { --icon-edge: #faf9f6; --icon-tint: #e4e7ed; --card-ink: #171b21; --tile-icon-size: calc(var(--card-height, 60px) - 2px);
+  position: absolute; top: 0; left: 0; display: flex; align-items: center; margin: 0; padding: 0; gap: 0; border-radius: 13px; overflow: hidden;
+  color: var(--card-ink); text-decoration: none; background: linear-gradient(90deg, var(--icon-edge) var(--tile-icon-size), var(--icon-tint) 100%);
+  border: 1px solid rgba(35, 39, 47, .14); box-shadow: 0 4px 14px rgba(35, 39, 47, .08);
+  transition: border-color 160ms ease, box-shadow 160ms ease; will-change: transform; contain: layout style; }
+#serpentine-root .card[hidden] { display: none; }
+#serpentine-root .card::before { content: none; }
+#serpentine-root .card:hover { border-color: rgba(35, 39, 47, .35); box-shadow: 0 7px 20px rgba(35, 39, 47, .14); }
+#serpentine-root .icon-well { position: relative; flex: 0 0 var(--tile-icon-size); width: var(--tile-icon-size); height: 100%; background: #faf9f6; }
+#serpentine-root .icon-well::after { content: ''; position: absolute; inset: 0 0 0 auto; width: 12px; background: linear-gradient(90deg, transparent, var(--icon-edge)); pointer-events: none; }
+#serpentine-root .icon-well img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+/* A small favicon is not blown up into blur: it sits at a sharp size in the middle of the well. */
+#serpentine-root .favicon { padding: 22%; box-sizing: border-box; }
+#serpentine-root .favicon.full { padding: 0; }
+#serpentine-root .icon-fallback { position: absolute; inset: 0; display: grid; place-items: center; color: #333c4b; background: #e4e7ed; font-size: 1.7rem; font-weight: 700; }
+#serpentine-root .card.icon-ready .icon-fallback { visibility: hidden; }
+#serpentine-root .icon-touch { opacity: 0; transition: opacity 160ms ease; }
+#serpentine-root .copy { display: flex; flex-direction: column; min-width: 0; padding: 0 14px; }
+#serpentine-root .name { font-size: 1.08rem; font-weight: 750; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#serpentine-root .url { display: none; margin-top: 1px; font-size: .74rem; font-weight: 500; opacity: .78; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- tiers: neighbours of the focus show their touch icon and one line; the focus is lit ---- */
+#serpentine-root .card[data-tier="m"] { z-index: 2; border-color: rgba(35, 39, 47, .3); box-shadow: 0 8px 22px rgba(35, 39, 47, .16); }
+#serpentine-root .card[data-tier="m"] .url, #serpentine-root .card[data-tier="l"] .url { display: block; }
+#serpentine-root .card.touch-ready[data-tier="m"] .icon-touch, #serpentine-root .card.touch-ready[data-tier="l"] .icon-touch { opacity: 1; }
+#serpentine-root .card.touch-ready[data-tier="m"] .favicon, #serpentine-root .card.touch-ready[data-tier="l"] .favicon { opacity: 0; }
+#serpentine-root .card[data-focused="true"] { z-index: 3; border-color: #2f5f8f;
+  box-shadow: 0 0 0 3px rgba(47, 95, 143, .35), 0 10px 26px rgba(35, 39, 47, .2); }
+
+/* The house itself (fridge.local's hero): one card that never looks like a bookmark. */
+#serpentine-root .card.hero { --icon-edge: rgba(255, 255, 255, 0); --card-ink: #fff; color: #fff; border-color: rgba(255, 255, 255, .42);
+  background: linear-gradient(115deg, #5c1b7d 0%, #16306f 30%, #0c6a6b 55%, #7a1f57 80%, #2a1e75 100%); }
+#serpentine-root .card.hero .icon-well { background: rgba(255, 255, 255, .94); }
+
+/* ---- the framed focus card: everything about the focused link ---- */
+#serpentine-root .focus-panel { --icon-tint: #e4e7ed; --icon-edge: #faf9f6; grid-column: 2; grid-row: 1 / 3; align-self: center; max-height: 100%; overflow: auto;
+  padding: clamp(16px, 2.4vw, 30px); border: 1px solid rgba(35, 39, 47, .22); border-radius: 18px; background: rgba(250, 249, 246, .92);
+  box-shadow: 0 14px 34px rgba(35, 39, 47, .12); }
+#serpentine-root .focus-panel[hidden] { display: block; visibility: hidden; }
+#serpentine-root .focus-panel.is-changing { animation: serp-focus-in 180ms ease-out; }
+@keyframes serp-focus-in { from { opacity: .35; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
+#serpentine-root .focus-visual { position: relative; display: grid; place-items: center; height: clamp(110px, 20vh, 200px); margin-bottom: 18px; border-radius: 14px;
+  background: linear-gradient(135deg, var(--icon-edge), var(--icon-tint)); overflow: hidden; }
+#serpentine-root .focus-icon { width: clamp(64px, 11vh, 112px); height: clamp(64px, 11vh, 112px); object-fit: contain; border-radius: 22%;
+  background: #fff; box-shadow: 0 8px 22px rgba(0, 0, 0, .18); opacity: 0; transition: opacity 140ms ease; }
+#serpentine-root .focus-icon.ready, #serpentine-root .focus-shot.ready { opacity: 1; }
+#serpentine-root .focus-shot { opacity: 0; }
+#serpentine-root .focus-shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#serpentine-root .focus-letter { font-size: 3.4rem; font-weight: 800; color: rgba(23, 27, 33, .7); }
+#serpentine-root .focus-panel h2 { margin: 0; font-size: clamp(1.4rem, 2.4vw, 2.1rem); line-height: 1.15; overflow-wrap: anywhere; }
+#serpentine-root .focus-host { margin: 4px 0 0; color: #536171; overflow-wrap: anywhere; }
+#serpentine-root .focus-description { margin: 12px 0 0; line-height: 1.5; color: #20262e; }
+#serpentine-root .focus-description:empty { display: none; }
+#serpentine-root .focus-panel dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 14px 0; font-size: .88rem; }
+#serpentine-root .focus-panel dl:empty { display: none; }
+#serpentine-root .focus-panel dt { color: #66717f; }
+#serpentine-root .focus-panel dd { margin: 0; }
+#serpentine-root .focus-open { display: inline-block; margin: 6px 0 10px; padding: 8px 22px; border-radius: 999px; background: #1f2a37; color: #fff; font-weight: 700; text-decoration: none; }
+#serpentine-root .focus-open:hover { background: #2f5f8f; }
+#serpentine-root .focus-url { display: block; color: #536171; font-size: .82rem; overflow-wrap: anywhere; }
+
+@media (prefers-reduced-motion: reduce) {
+  #serpentine-root .card, #serpentine-root .icon-touch { transition: none; }
+  #serpentine-root .focus-panel.is-changing { animation: none; }
+}
+/* Phones: the focus card sits above the track, small; the track keeps most of the screen. */
+@media (max-width: 759px) {
+  #serpentine-root .shell { grid-template-columns: 1fr; grid-template-rows: auto auto minmax(0, 1fr) auto; }
+  #serpentine-root .search { grid-row: 1; width: 100%; }
+  #serpentine-root .focus-panel { grid-column: 1; grid-row: 2; display: grid; grid-template-columns: 64px 1fr; gap: 0 12px; align-items: center;
+    margin: 4px 0 8px; padding: 10px 12px; border-radius: 14px; }
+  #serpentine-root .focus-visual { grid-row: 1 / 4; height: 64px; margin: 0; border-radius: 12px; }
+  #serpentine-root .focus-icon { width: 46px; height: 46px; }
+  #serpentine-root .focus-letter { font-size: 1.8rem; }
+  #serpentine-root .focus-panel h2 { font-size: 1.15rem; }
+  #serpentine-root .focus-host { margin: 0; font-size: .82rem; }
+  #serpentine-root .focus-description { grid-column: 2; margin: 2px 0 0; font-size: .85rem; line-height: 1.35; }
+  #serpentine-root .focus-panel dl, #serpentine-root .focus-url { display: none; }
+  #serpentine-root .focus-open { display: none; }
+  #serpentine-root .track { grid-row: 3; }
+  #serpentine-root .hint { grid-row: 4; }
+}

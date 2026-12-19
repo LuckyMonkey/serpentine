@@ -1,5 +1,5 @@
 import { resolvePlacements } from './engine/constraints';
-import { computeResponsiveLayout } from './layout';
+import { computeResponsiveLayout, LayoutSizes, PILL_SIZES } from './layout';
 import { SlotMotion, WheelSteps } from './motion';
 import { focusIndexAfterStep, updateCardTiers } from './cards';
 
@@ -10,15 +10,29 @@ export interface SerpentineView {
   destroy: () => void;
 }
 
+export interface MountOptions {
+  sizes?: LayoutSizes;
+  /** px a card travels while it fades in at the end of the track (rising from below) or out at the start (flying up). */
+  spring?: number;
+}
+
+/** What paint() last wrote to a card: style and attribute writes cost a style pass, so unchanged values are skipped. */
+interface Written { transform: string; translate: string; opacity: string; visible: boolean; live: boolean; origin: string }
+
 export function mountSerpentine(
   element: HTMLElement,
   cards: HTMLElement[],
   onStatus?: (first: number, last: number, total: number) => void,
-  onFocus?: (index: number) => void
+  onFocus?: (index: number) => void,
+  options: MountOptions = {}
 ): SerpentineView {
+  const sizes = options.sizes ?? PILL_SIZES;
+  const spring = options.spring ?? 0;
   const motion = new SlotMotion();
   const wheel = new WheelSteps();
-  let layout = computeResponsiveLayout(element.clientWidth, element.clientHeight, cards.length);
+  let layout = computeResponsiveLayout(element.clientWidth, element.clientHeight, cards.length, sizes);
+  const written: Written[] = cards.map(() => ({ transform: '', translate: '', opacity: '', visible: true, live: true, origin: '' }));
+  let lastStatus = '';
   let frame = 0;
   let destroyed = false;
   let focusIndex = 0;
@@ -45,36 +59,58 @@ export function mountSerpentine(
     const focused = document.activeElement;
     const placements = resolvePlacements(layout.path, cards.length, motion.position * layout.metrics.rowPitch);
     const visible = new Set<number>();
+    const last = layout.metrics.visibleSlotCount;
     for (const p of placements) {
       const slot = p.itemIndex - motion.position;
-      const opacity = Math.max(0, Math.min(1, slot + 1, layout.metrics.visibleSlotCount - slot));
+      const opacity = Math.max(0, Math.min(1, slot + 1, last - slot));
       if (opacity <= 0) continue;
       visible.add(p.itemIndex);
       const card = cards[p.itemIndex];
-      card.style.transform = `translate3d(${p.left}px, ${p.top}px, 0)`;
-      card.style.opacity = String(opacity);
-      card.style.visibility = 'visible';
-      card.style.pointerEvents = opacity === 1 ? 'auto' : 'none';
-      card.tabIndex = opacity === 1 ? 0 : -1;
-      card.setAttribute('aria-hidden', String(opacity !== 1));
+      const w = written[p.itemIndex];
+      const transform = `translate3d(${p.left}px, ${p.top}px, 0)`;
+      if (w.transform !== transform) { card.style.transform = transform; w.transform = transform; }
+      // Entering at the end of the track a card springs up from below; leaving at the start it flies out the top.
+      // The CSS translate property composes with the engine's transform without scaling it.
+      const lift = !spring || opacity === 1 ? '' : `0 ${((slot < 0 ? -1 : 1) * (1 - opacity) * spring).toFixed(1)}px`;
+      if (w.translate !== lift) { card.style.translate = lift; w.translate = lift; }
+      const alpha = opacity === 1 ? '1' : opacity.toFixed(3);
+      if (w.opacity !== alpha) { card.style.opacity = alpha; w.opacity = alpha; }
+      if (!w.visible) { card.style.visibility = 'visible'; w.visible = true; }
+      const live = opacity === 1;
+      if (w.live !== live) {
+        card.style.pointerEvents = live ? 'auto' : 'none';
+        card.tabIndex = live ? 0 : -1;
+        card.setAttribute('aria-hidden', String(!live));
+        w.live = live;
+      }
       const slotIndex = p.itemIndex - Math.floor(motion.position);
       const column = layout.path.slots[slotIndex]?.col ?? layout.path.slots[p.itemIndex]?.col ?? 0;
       const columnCenter = layout.metrics.padX + column * layout.metrics.colPitch + layout.metrics.itemWidth / 2;
-      card.style.transformOrigin = `${Math.max(0, Math.min(layout.metrics.itemWidth, columnCenter - p.left))}px center`;
-      if (focused === card && opacity !== 1) element.focus({ preventScroll: true });
+      const origin = `${Math.round(Math.max(0, Math.min(layout.metrics.itemWidth, columnCenter - p.left)))}px center`;
+      if (w.origin !== origin) { card.style.transformOrigin = origin; w.origin = origin; }
+      if (focused === card && !live) element.focus({ preventScroll: true });
     }
     cards.forEach((card, index) => {
-      if (visible.has(index)) return;
+      const w = written[index];
+      if (visible.has(index) || (!w.visible && !w.live)) return;
       card.style.visibility = 'hidden';
       card.style.pointerEvents = 'none';
       card.tabIndex = -1;
       card.setAttribute('aria-hidden', 'true');
+      w.visible = false;
+      w.live = false;
       if (focused === card) element.focus({ preventScroll: true });
     });
     element.dataset.offset = String(motion.position);
     element.dataset.target = String(motion.target);
     element.dataset.animating = String(motion.active);
-    if (!motion.active) onStatus?.(cards.length ? motion.target + 1 : 0, Math.min(cards.length, motion.target + layout.metrics.visibleSlotCount), cards.length);
+    if (!motion.active) {
+      const status = `${cards.length ? motion.target + 1 : 0}:${Math.min(cards.length, motion.target + last)}:${cards.length}`;
+      if (status !== lastStatus) {
+        lastStatus = status;
+        onStatus?.(cards.length ? motion.target + 1 : 0, Math.min(cards.length, motion.target + last), cards.length);
+      }
+    }
   }
 
   function tick(now: number) {
@@ -114,7 +150,8 @@ export function mountSerpentine(
 
   function resize() {
     const first = Math.round(motion.position);
-    layout = computeResponsiveLayout(element.clientWidth, element.clientHeight, cards.length);
+    layout = computeResponsiveLayout(element.clientWidth, element.clientHeight, cards.length, sizes);
+    lastStatus = '';
     tierSlot = Number.NaN;
     motion.target = first;
     motion.setMax(layout.maxOffsetSlots);
