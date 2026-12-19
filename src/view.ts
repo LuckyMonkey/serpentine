@@ -1,7 +1,7 @@
 import { resolvePlacements } from './engine/constraints';
 import { computeResponsiveLayout } from './layout';
 import { SlotMotion, WheelSteps } from './motion';
-import { focusIndexAfterStep, tierFor } from './cards';
+import { focusIndexAfterStep, updateCardTiers } from './cards';
 
 export interface SerpentineView {
   step: (steps: number) => boolean;
@@ -23,13 +23,25 @@ export function mountSerpentine(
   let destroyed = false;
   let focusIndex = 0;
   let focusInitialized = false;
+  let tierSlot = Number.NaN;
+  let tierFocus = Number.NaN;
+  let tierState: ReturnType<typeof updateCardTiers> = [];
   const hoverTimers = new Map<HTMLElement, number>();
   const preference = matchMedia('(prefers-reduced-motion: reduce)');
   const abort = new AbortController();
   const { signal } = abort;
   if (element.tabIndex < 0) element.tabIndex = 0;
 
+  function syncTiers() {
+    const integerSlot = Math.trunc(motion.position);
+    if (integerSlot === tierSlot && tierFocus === focusIndex && tierState.length === cards.length) return;
+    tierSlot = integerSlot;
+    tierFocus = focusIndex;
+    tierState = updateCardTiers(cards, focusIndex, layout.path.slots.map(slot => slot.col), tierState);
+  }
+
   function paint() {
+    syncTiers();
     const focused = document.activeElement;
     const placements = resolvePlacements(layout.path, cards.length, motion.position * layout.metrics.rowPitch);
     const visible = new Set<number>();
@@ -45,8 +57,10 @@ export function mountSerpentine(
       card.style.pointerEvents = opacity === 1 ? 'auto' : 'none';
       card.tabIndex = opacity === 1 ? 0 : -1;
       card.setAttribute('aria-hidden', String(opacity !== 1));
-      card.dataset.tier = tierFor(p.itemIndex, focusIndex, layout.path.slots.map(slot => slot.col));
-      card.dataset.focused = String(p.itemIndex === focusIndex);
+      const slotIndex = p.itemIndex - Math.floor(motion.position);
+      const column = layout.path.slots[slotIndex]?.col ?? layout.path.slots[p.itemIndex]?.col ?? 0;
+      const columnCenter = layout.metrics.padX + column * layout.metrics.colPitch + layout.metrics.itemWidth / 2;
+      card.style.transformOrigin = `${Math.max(0, Math.min(layout.metrics.itemWidth, columnCenter - p.left))}px center`;
       if (focused === card && opacity !== 1) element.focus({ preventScroll: true });
     }
     cards.forEach((card, index) => {
@@ -55,8 +69,6 @@ export function mountSerpentine(
       card.style.pointerEvents = 'none';
       card.tabIndex = -1;
       card.setAttribute('aria-hidden', 'true');
-      card.dataset.tier = tierFor(index, focusIndex, layout.path.slots.map(slot => slot.col));
-      card.dataset.focused = String(index === focusIndex);
       if (focused === card) element.focus({ preventScroll: true });
     });
     element.dataset.offset = String(motion.position);
@@ -103,6 +115,7 @@ export function mountSerpentine(
   function resize() {
     const first = Math.round(motion.position);
     layout = computeResponsiveLayout(element.clientWidth, element.clientHeight, cards.length);
+    tierSlot = Number.NaN;
     motion.target = first;
     motion.setMax(layout.maxOffsetSlots);
     motion.stepDuration = layout.metrics.turnDepth ? 320 : 240;

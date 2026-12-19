@@ -24,6 +24,10 @@ function hostOf(url) {
   try { return new URL(url, window.location.href).hostname; } catch { return url; }
 }
 
+function iconSource(data) {
+  return data.touchIcon || data.icon || data.favicon;
+}
+
 function fact(key, value) {
   const fragment = document.createDocumentFragment();
   const term = document.createElement('dt');
@@ -39,10 +43,10 @@ function makeFocusPanel(panel, data) {
   panel.classList.add('is-changing');
   window.requestAnimationFrame(() => panel.classList.remove('is-changing'));
   panel.hidden = false;
-  const visual = document.createElement(data.screenshot || data.icon ? 'img' : 'div');
+  const visual = document.createElement(data.screenshot || iconSource(data) ? 'img' : 'div');
   visual.className = 'focus-visual';
   if (visual instanceof HTMLImageElement) {
-    visual.src = data.screenshot || data.icon;
+    visual.src = data.screenshot || iconSource(data);
     visual.alt = data.screenshot ? `Screenshot of ${data.name}` : `${data.name} icon`;
   } else {
     visual.textContent = data.name.slice(0, 1).toUpperCase();
@@ -85,24 +89,31 @@ hint.className = 'hint';
 const cards = data.map(item => {
   const card = document.createElement('a');
   card.className = 'card';
+  if (item.favicon) card.classList.add('has-favicon');
+  if (item.touchIcon) card.classList.add('has-touch-icon');
+  if (item.icon) card.classList.add('has-icon');
   card.href = item.url;
   card.title = item.url;
   const icon = document.createElement('span');
   icon.className = 'icon-well';
   icon.setAttribute('aria-hidden', 'true');
-  const image = document.createElement('img');
-  image.className = 'favicon';
-  image.alt = '';
-  image.decoding = 'async';
-  image.addEventListener('load', () => colorFromIcon(image, card), { once: true });
-  image.addEventListener('error', () => {
-    const fallback = document.createElement('span');
-    fallback.className = 'icon-fallback';
-    fallback.textContent = (item.name || '?').trim().slice(0, 1).toUpperCase();
-    icon.replaceChildren(fallback);
-  }, { once: true });
-  if (item.favicon) image.src = item.favicon;
-  icon.append(image);
+  const addIcon = (className, source) => {
+    if (!source) return;
+    const image = document.createElement('img');
+    image.className = className;
+    image.src = source;
+    image.alt = '';
+    image.decoding = 'async';
+    image.addEventListener('load', () => colorFromIcon(image, card), { once: true });
+    icon.append(image);
+  };
+  addIcon('favicon', item.favicon);
+  addIcon('icon-large', item.icon);
+  addIcon('icon-touch', item.touchIcon);
+  const fallback = document.createElement('span');
+  fallback.className = 'icon-fallback';
+  fallback.textContent = (item.name || '?').trim().slice(0, 1).toUpperCase();
+  icon.append(fallback);
   const copy = document.createElement('span');
   copy.className = 'copy';
   const name = document.createElement('span');

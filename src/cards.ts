@@ -6,6 +6,7 @@ export interface CardData {
   description?: string;
   favicon?: string;
   icon?: string;
+  touchIcon?: string;
   screenshot?: string;
   lastVisited?: string | number;
   visits?: number;
@@ -19,26 +20,41 @@ export interface LegacyCardData extends Omit<CardData, 'url'> {
   category?: string;
   hero?: string;
   host?: string;
+  touch_icon?: string;
 }
 
 export type CardTier = 'l' | 'm' | 's';
 export type ColumnMap = readonly (number | (Pick<Placement, 'itemIndex'> & { col: number }))[];
 
-function columnAt(columns: ColumnMap, index: number) {
-  const entry = columns[index];
-  if (typeof entry === 'number') return entry;
-  if (entry && typeof entry === 'object' && entry.itemIndex === index) return entry.col;
-  const placement = (columns as readonly { itemIndex?: number; col?: number }[]).find(item => item?.itemIndex === index);
-  return placement?.col;
-}
-
 /** Assigns the visual tier without depending on DOM state or viewport size. */
 export function tierFor(itemIndex: number, focusIndex: number, columns: ColumnMap): CardTier {
   if (itemIndex === focusIndex) return 'l';
-  const focusColumn = columnAt(columns, focusIndex);
-  if (focusColumn !== undefined && columnAt(columns, itemIndex) === focusColumn) return 'm';
   if (itemIndex === focusIndex - 1 || itemIndex === focusIndex + 1) return 'm';
   return 's';
+}
+
+export interface TierAttributeCard {
+  setAttribute: (name: string, value: string) => void;
+}
+
+/** Applies tier attributes only when their value changed. */
+export function updateCardTiers(
+  cards: readonly TierAttributeCard[],
+  focusIndex: number,
+  columns: ColumnMap,
+  previous: readonly CardTier[] = []
+) {
+  const next: CardTier[] = [];
+  cards.forEach((card, index) => {
+    const tier = tierFor(index, focusIndex, columns);
+    next[index] = tier;
+    if (previous[index] !== tier) card.setAttribute('data-tier', tier);
+    const focused = String(index === focusIndex);
+    if (previous[index] === undefined || String(previous[index] === 'l') !== focused) {
+      card.setAttribute('data-focused', focused);
+    }
+  });
+  return next;
 }
 
 export function focusIndexAfterStep(focusIndex: number, beforeTarget: number, afterTarget: number, itemCount: number) {
@@ -51,6 +67,7 @@ export function normalizeCard(item: LegacyCardData): CardData {
   return {
     ...item,
     url: item.url || item.link || '',
+    touchIcon: item.touchIcon || item.touch_icon,
     screenshot: item.screenshot || item.hero,
     meta: {
       ...(item.meta || {}),

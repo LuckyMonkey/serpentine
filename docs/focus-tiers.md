@@ -9,6 +9,7 @@ type CardData = {
   description?: string;
   favicon?: string;       // small, low-resolution image
   icon?: string;          // larger/high-resolution image
+  touchIcon?: string;     // site's apple-touch-icon
   screenshot?: string;
   lastVisited?: string | number;
   visits?: number;
@@ -25,12 +26,20 @@ entry. Existing JSON therefore continues to work without a provider migration.
 The pure `tierFor(itemIndex, focusIndex, columns)` function returns:
 
 - `l`: the one focused item;
-- `m`: every item in the focused item’s column, plus logical neighbors at
-  `focusIndex - 1` and `focusIndex + 1` (including neighbors crossing a U-turn);
+- `m`: only the logical neighbors at `focusIndex - 1` and `focusIndex + 1`,
+  including neighbors crossing a U-turn;
 - `s`: every other item.
 
-The view writes `data-tier="s|m|l"` while moving existing mounted nodes. It does
-not rebuild the card list. The focused card also has `data-focused="true"`.
+Small cards are the default: their slots are 40px high, with a 16px favicon,
+one-line name, and no description. The focused item remains small in the track;
+its large form is the framed focus panel. Medium cards keep the same slot
+geometry but use `scale: 1.3`, a raised stacking order, a larger icon, and the
+one-line description.
+
+The view writes `data-tier="s|m|l"` while moving existing mounted nodes. Tier
+work is checked only when the integer slot or focus index changes, and the view
+updates only cards whose tier or focused state changed. Per-frame paint only
+updates placement and visibility; it does not read layout geometry.
 
 Focus starts at the first item, changes after a 120 ms pointer dwell, on pointer
 tap, and when a card receives keyboard focus. A wheel, arrow-key, page, or touch
@@ -41,18 +50,18 @@ stays at its slot while the serpentine moves beneath it. Hosts can call
 ## Host data and rendering
 
 The host supplies JSON to its adapter, which creates one link node per item.
-Favicons are used for the compact tier. Medium cards use `icon` when available
-and otherwise enlarge the favicon in a soft tile. The adapter owns the focus
-panel: it shows a screenshot or icon, name, URL host, description, relative last
-visit wording, visit count, and all `meta` entries in a definition list.
+Small cards always use `favicon`. Medium cards prefer `touchIcon`, then `icon`,
+then the low-resolution favicon on a soft tile, then a letter tile. The focus
+panel uses a screenshot when present and otherwise follows the same icon
+priority. The adapter owns the focus panel: it shows the visual, name, URL host,
+description, relative last visit wording, visit count, and all `meta` entries in
+a definition list.
 
 On wide screens the panel takes roughly 40% of the shell and the track is
 measured in the remaining space. Below 760 px it moves above the track. The
 panel cross-fades in 150 ms, disabled by reduced-motion preferences.
 
-## Not done
-
-The engine still uses one shared item width for deterministic slot and U-turn
-clearance. It does not make the focused column 1.35× wider: doing that would
-require per-column clearance and new collision guarantees, so the requested
-content tiers remain independent of that optional geometry change.
+The engine still uses one shared item width and height for deterministic slot
+and U-turn clearance. Medium growth is visual only, so the serpentine path and
+its timing remain unchanged. Scale origins point toward the current column
+centre, including turn lanes, to keep the focus ring visually clear.
