@@ -8,7 +8,7 @@ export function computeResponsiveLayout(width: number, height: number, itemCount
   const gapX = compact ? 14 : 18;
   const gapY = compact ? 12 : 16;
   const edge = Math.min(width / 8, compact ? 16 : Math.min(48, Math.max(24, Math.round(width * 0.035))));
-  const maximum = compact ? 260 : 240;
+  const maximum = compact ? 200 : 190;   // small pills: narrow, so several columns of them scroll
   const columns = Math.max(1, Math.min(6, Math.floor((width - edge * 2 + gapX) / (maximum + gapX))));
   const itemWidth = Math.min(maximum, (width - edge * 2 - gapX * (columns - 1)) / columns);
   const padX = (width - itemWidth * columns - gapX * (columns - 1)) / 2;
