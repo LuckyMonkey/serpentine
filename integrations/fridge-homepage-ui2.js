@@ -103,8 +103,7 @@ function wantTouch(index) {
 
 const cards = data.map((item, index) => {
   const card = el('a', 'card');
-  card.href = item.url;
-  card.title = item.url;
+  card.href = item.url;   // no title tooltip: the browser already shows the address, and the details card everything else
   if (item.house) card.classList.add('hero');   // the house's own front page (go sends house; fridge.local's hero is a picture)
   const well = el('span', 'icon-well');
   well.setAttribute('aria-hidden', 'true');
