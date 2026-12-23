@@ -7,6 +7,10 @@ export interface SerpentineView {
   step: (steps: number) => boolean;
   focus: (index: number) => boolean;
   motion: SlotMotion;
+  /** Where a card's slot sits once the track settles (track coordinates), or null when it is off the track. */
+  slotCenter: (index: number) => { x: number; y: number } | null;
+  /** How many cards the track shows at once. */
+  visibleCount: () => number;
   destroy: () => void;
 }
 
@@ -195,6 +199,8 @@ export function mountSerpentine(
   }, { capture: true, signal });
 
   element.addEventListener('pointerover', event => {
+    // While the track moves, cards slide under a resting pointer: that is not the person pointing at them.
+    if (motion.active) return;
     const card = (event.target as HTMLElement).closest?.('.card') as HTMLElement | null;
     if (!card || !cards.includes(card)) return;
     const previous = hoverTimers.get(card);
@@ -215,23 +221,33 @@ export function mountSerpentine(
     if (card) setFocus(cards.indexOf(card));
   }, { signal });
 
-  let touch: { id: number; y: number; originY: number; moved: boolean } | null = null;
+  // Touch: one place per 40 px of finger travel, and a flick keeps going (its speed over the last 100 ms, in places).
+  let touch: { id: number; y: number; originY: number; moved: boolean; trail: { y: number; t: number }[] } | null = null;
   let suppressClickUntil = 0;
   element.addEventListener('pointerdown', event => {
     if (event.pointerType === 'mouse' || !motion.max) return;
-    touch = { id: event.pointerId, y: event.clientY, originY: event.clientY, moved: false };
+    touch = { id: event.pointerId, y: event.clientY, originY: event.clientY, moved: false, trail: [{ y: event.clientY, t: event.timeStamp }] };
   }, { signal });
   element.addEventListener('pointermove', event => {
     if (!touch || touch.id !== event.pointerId) return;
     const delta = touch.y - event.clientY;
     if (Math.abs(event.clientY - touch.originY) > 10) touch.moved = true;
+    touch.trail.push({ y: event.clientY, t: event.timeStamp });
+    while (touch.trail.length > 2 && event.timeStamp - touch.trail[0].t > 100) touch.trail.shift();
     const steps = Math.trunc(delta / 40);
     if (steps) {
       step(steps);
       touch.y -= steps * 40;
     }
   }, { signal });
-  const release = () => {
+  const release = (event: PointerEvent) => {
+    if (touch && touch.id === event.pointerId && touch.moved && event.type === 'pointerup') {
+      const first = touch.trail[0];
+      const last = touch.trail[touch.trail.length - 1];
+      const ms = last.t - first.t;
+      const speed = ms > 0 && event.timeStamp - last.t < 80 ? (first.y - last.y) / ms : 0;   // px per ms, up = forward
+      if (Math.abs(speed) > 0.5) step(Math.round(flickPlaces(speed)));
+    }
     if (touch?.moved) suppressClickUntil = performance.now() + 400;
     touch = null;
   };
@@ -254,5 +270,15 @@ export function mountSerpentine(
   resize();
   updatePreference();
   if (cards.length && !focusInitialized) setFocus(0);
-  return { step, focus: setFocus, motion, destroy() { destroyed = true; abort.abort(); hoverTimers.forEach(timer => window.clearTimeout(timer)); observer.disconnect(); cancelAnimationFrame(frame); } };
+  const slotCenter = (index: number) => {
+    const slot = layout.path.slots[index - motion.target];
+    return slot ? { x: slot.cx, y: slot.cy } : null;
+  };
+  return { step, focus: setFocus, motion, slotCenter, visibleCount: () => layout.metrics.visibleSlotCount, destroy() { destroyed = true; abort.abort(); hoverTimers.forEach(timer => window.clearTimeout(timer)); observer.disconnect(); cancelAnimationFrame(frame); } };
+}
+
+/** Places a flick carries on for: none below 0.5 px/ms, then growing with speed, at most 3 screens' worth (24). */
+export function flickPlaces(speed: number) {
+  const magnitude = Math.min(24, Math.max(0, Math.abs(speed) - 0.5) * 9);
+  return magnitude ? Math.sign(speed) * magnitude : 0;
 }

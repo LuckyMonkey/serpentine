@@ -1,0 +1,70 @@
+/* UI3: small favicon pills that grow as they near the focus; the focused card opens in place (iOS icon + details).
+   Scoped to #serpentine-root (go has its own .card). The engine moves each .card with transform; all growing happens
+   on the inner .face, so the engine's transform is never scaled. Cheap paint: no shadows or gradients on small pills. */
+html.js-ready #serpentine-root .static-links { display: none; }
+#serpentine-root { position: relative; min-height: 320px; }
+#serpentine-root .shell { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
+#serpentine-root .search { justify-self: center; width: min(560px, 100%); margin: 2px 0 4px; padding: 9px 18px; border: 1px solid rgba(35, 39, 47, .18);
+  border-radius: 999px; background: #fff; color: #1d222a; font: inherit; font-size: 1rem; outline: none; }
+#serpentine-root .search:focus { border-color: #476f97; box-shadow: 0 0 0 3px rgba(71, 111, 151, .22); }
+#serpentine-root .cards { position: relative; min-height: 0; outline: none; touch-action: pan-x pinch-zoom; }
+#serpentine-root .cards:focus-visible { outline: 2px solid #476f97; outline-offset: -3px; border-radius: 14px; }
+#serpentine-root .hint { margin: 0; padding: 2px 4px 4px; color: #5c6470; font-size: .76rem; font-variant-numeric: tabular-nums; }
+
+/* ---- the card: an anchor the engine moves; it draws nothing itself ---- */
+#serpentine-root .card { position: absolute; top: 0; left: 0; display: block; margin: 0; padding: 0; border: 0; border-radius: 0;
+  background: none; box-shadow: none; color: #171b21; text-decoration: none; z-index: 1;
+  will-change: transform; contain: layout style; -webkit-tap-highlight-color: transparent; }
+#serpentine-root .card::before, #serpentine-root .card::after { content: none; }   /* go's panel handle */
+#serpentine-root .card[hidden] { display: none; }
+#serpentine-root .face { --grow: 1; position: absolute; inset: 0; display: flex; align-items: center; gap: 9px; padding: 0 12px 0 10px;
+  border-radius: 999px; background: rgba(255, 255, 255, .94); border: 1px solid rgba(35, 39, 47, .13); box-sizing: border-box;
+  transform: translate(var(--push-x, 0), var(--push-y, 0)) scale(var(--grow)); transition: transform 170ms cubic-bezier(.2, .8, .3, 1); }
+#serpentine-root .card:hover .face { border-color: rgba(35, 39, 47, .32); }
+#serpentine-root .icon { position: relative; flex: 0 0 20px; width: 20px; height: 20px; display: grid; place-items: center; }
+#serpentine-root .icon img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+#serpentine-root .letter { font-size: .8rem; font-weight: 800; color: #4a5260; }
+#serpentine-root .card.icon-ready .letter { visibility: hidden; }
+#serpentine-root .touch { opacity: 0; border-radius: 22%; }
+#serpentine-root .copy { display: flex; flex-direction: column; min-width: 0; }
+#serpentine-root .name { font-size: .95rem; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#serpentine-root .host, #serpentine-root .about { display: none; }
+
+/* ---- nearer the focus, bigger ---- */
+#serpentine-root .card[data-near] { z-index: 2; }
+#serpentine-root .card[data-near] .face { --grow: 1.07; }
+#serpentine-root .card[data-tier="m"] { z-index: 3; }
+#serpentine-root .card[data-tier="m"] .face { --grow: 1.16; border-color: rgba(35, 39, 47, .22); box-shadow: 0 3px 10px rgba(35, 39, 47, .10); }
+#serpentine-root .card[data-tier="m"] .icon { flex-basis: 26px; width: 26px; height: 26px; }
+#serpentine-root .card.touch-ready[data-tier="m"] .touch, #serpentine-root .card.touch-ready[data-tier="l"] .touch { opacity: 1; }
+#serpentine-root .card.touch-ready[data-tier="m"] .favicon, #serpentine-root .card.touch-ready[data-tier="l"] .favicon { opacity: 0; }
+
+/* ---- the focus opens in place: the iOS icon, the name, where it goes, what it is ---- */
+#serpentine-root .card[data-tier="l"] { z-index: 5; }
+#serpentine-root .card[data-tier="l"] .face { inset: auto; left: 50%; top: 50%; width: calc(100% * 1.32); height: calc(var(--card-height, 40px) * 2.3);
+  transform: translate(-50%, -50%); align-items: center; gap: 12px; padding: 10px 14px 10px 10px; border-radius: 18px; background: #fff;
+  border: 1px solid #2f5f8f; box-shadow: 0 0 0 3px rgba(47, 95, 143, .22), 0 10px 26px rgba(35, 39, 47, .20); animation: serp-open 170ms cubic-bezier(.2, .8, .3, 1); }
+@keyframes serp-open { from { transform: translate(-50%, -50%) scale(.72); opacity: .6; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+#serpentine-root .card[data-tier="l"] .icon { flex: 0 0 auto; width: calc(var(--card-height, 40px) * 1.6); height: calc(var(--card-height, 40px) * 1.6); border-radius: 22%;
+  background: #f2f3f5; overflow: hidden; }
+#serpentine-root .card[data-tier="l"] .favicon { padding: 26%; box-sizing: border-box; }
+#serpentine-root .card[data-tier="l"] .letter { font-size: 1.6rem; }
+#serpentine-root .card[data-tier="l"] .name { font-size: 1.05rem; white-space: normal; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; }
+#serpentine-root .card[data-tier="l"] .host { display: block; font-size: .74rem; color: #536171; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#serpentine-root .card[data-tier="l"] .about { display: -webkit-box; margin-top: 2px; font-size: .78rem; line-height: 1.25; color: #2a313b;
+  -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* The house's own front page: one pill that never looks like a bookmark. */
+#serpentine-root .card.house .face { background: #16306f; border-color: #16306f; color: #fff; }
+#serpentine-root .card.house .host, #serpentine-root .card.house .about { color: rgba(255, 255, 255, .82); }
+#serpentine-root .card.house[data-tier="l"] .face { background: linear-gradient(115deg, #5c1b7d, #16306f 40%, #0c6a6b); }
+
+@media (prefers-reduced-motion: reduce) {
+  #serpentine-root .face { transition: none; }
+  #serpentine-root .card[data-tier="l"] .face { animation: none; }
+}
+@media (max-width: 599px) {
+  #serpentine-root .face { gap: 7px; padding: 0 10px 0 8px; }
+  #serpentine-root .name { font-size: .88rem; }
+  #serpentine-root .card[data-tier="l"] .face { width: calc(100% * 1.38); }
+}

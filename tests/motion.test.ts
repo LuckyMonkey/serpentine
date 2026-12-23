@@ -86,3 +86,13 @@ test('fine pixel input accumulates, while idle gaps and reversal discard stale r
   assert.equal(wheel.read(0, 30, 80), 0);
   assert.equal(wheel.read(0, 20, 500), 0);
 });
+
+import { flickPlaces } from '../src/view';
+test('a slow swipe carries no further; a flick carries further the faster it is, at most 24 places', () => {
+  assert.equal(flickPlaces(0.3), 0);
+  assert.equal(flickPlaces(-0.5), 0);
+  assert.ok(flickPlaces(1.5) > flickPlaces(1));
+  assert.ok(flickPlaces(-1.5) < 0);
+  assert.equal(flickPlaces(50), 24);
+  assert.equal(flickPlaces(-50), -24);
+});
