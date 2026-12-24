@@ -3,10 +3,12 @@
 // what it is. No side panel: everything happens on the track. Data: <script id="homepage-links"> (go's or
 // fridge.local's fields). Cheap on purpose: one transform per card per frame (the engine's), the growing is a
 // transform on the inner face, icon colours are never measured, and touch icons are fetched while the page is idle.
-import { mountSerpentine, normalizeCard } from '../src/index.ts';
+import { computeResponsiveLayout, mountSerpentine, normalizeCard } from '../src/index.ts';
 
 /** Pill slots: 40 px high; phones get two columns (172 px), wide screens up to six (190 px). */
-export const HOMEPAGE_SIZES = { maxWidth: 190, compactMaxWidth: 172, height: 40, compactHeight: 40, maxColumns: 6 };
+export const HOMEPAGE_SIZES = { maxWidth: 210, compactMaxWidth: 172, height: 40, compactHeight: 40, maxColumns: 4 };
+/** Cards on the track at once (owner 2026-12-23: 4 x 4; phones 2 x 8). */
+const AT_ONCE = 16;
 /** px the focus's neighbours step aside so nothing overlaps: on a 56 px row pitch the opened card (2.3 rows of 40 px)
  *  and the grown neighbours (x1.16, x1.07) leave even ~4 px gaps down to the third card, which does not move. */
 const PUSH = { 1: 17, 2: 10 };
@@ -25,31 +27,38 @@ const root = document.getElementById('serpentine-root');
 const source = JSON.parse(document.getElementById('homepage-links')?.textContent || '[]');
 const data = source.map(item => normalizeCard({ ...item, url: item.url || item.link }));
 
-// The track owns the rest of the window, so cards never enter or leave below the fold.
+// The track is exactly as tall as 16 cards need (4 rows of 4; phones 8 rows of 2), never the whole window: fewer cards
+// on screen, less to move. The smallest height whose layout shows 16 slots.
 function fit() {
-  const top = root.getBoundingClientRect().top + window.scrollY;
-  root.style.height = `${Math.max(320, window.innerHeight - top - 6)}px`;
+  const width = root.clientWidth || window.innerWidth;
+  let height = 200;
+  while (height < 1400 && computeResponsiveLayout(width, height, AT_ONCE, HOMEPAGE_SIZES).metrics.visibleSlotCount < AT_ONCE) height += 4;
+  board.style.height = `${height}px`;
 }
-fit();
 let fitWidth = window.innerWidth;
 window.addEventListener('resize', () => {
   // Phones resize the window as the address bar slides; only a real change of size refits the track.
-  if (window.innerWidth !== fitWidth || Math.abs(root.getBoundingClientRect().bottom - window.innerHeight) > 80) { fitWidth = window.innerWidth; fit(); }
+  if (window.innerWidth !== fitWidth) { fitWidth = window.innerWidth; fit(); }
 });
 
 const shell = el('div', 'shell');
-const search = el('input', 'search');
-search.type = 'search';
-search.placeholder = 'Search links…';
-search.autocomplete = 'off';
-search.spellcheck = false;
-search.enterKeyHint = 'go';
-search.setAttribute('aria-label', 'Search links. Enter opens the first one.');
+// The page's bar already has a search box: when the host marks it (data-links-search), it also filters the track and
+// there is no second box. Otherwise (Frown, fridge.local) the track brings its own.
+const outside = document.querySelector('[data-links-search], #linksearch');
+const search = outside || el('input', 'search');
+if (!outside) {
+  search.type = 'search';
+  search.placeholder = 'Search links…';
+  search.autocomplete = 'off';
+  search.spellcheck = false;
+  search.enterKeyHint = 'go';
+  search.setAttribute('aria-label', 'Search links. Enter opens the first one.');
+}
 const board = el('nav', 'cards');
 board.tabIndex = 0;
 board.setAttribute('aria-label', 'Your links. Use the wheel, a swipe or the arrow keys to move.');
 const hint = el('p', 'hint');
-shell.append(search, board, hint);
+if (outside) shell.append(board, hint); else shell.append(search, board, hint);
 
 // ---- touch icons: fetched once, while the page is idle, for the cards that may open; the browser keeps them a week
 const fetched = new Set();
@@ -105,6 +114,7 @@ const cards = data.map((item, index) => {
 });
 board.append(...cards);
 root.replaceChildren(shell);
+fit();
 
 // ---- the neighbours step aside along the track, away from the opened card
 let pushed = [];
@@ -138,13 +148,15 @@ function mount(indexes) {
   const set = new Set(indexes);
   cards.forEach((card, index) => { card.hidden = !set.has(index); });
   view = mountSerpentine(board, indexes.map(index => cards[index]), (first, last, total) => {
-    hint.textContent = !total ? (search.value ? 'Nothing matches.' : 'No links yet.') : last - first + 1 === total ? `All ${total} links` : `${first}–${last} of ${total}`;
+    hint.textContent = !total ? (search.value ? 'Nothing matches.' : 'No links yet.') : last - first + 1 === total ? (total === 1 ? "1 link" : `All ${total} links`) : `${first}–${last} of ${total}`;
   }, position => {
     [position - 2, position - 1, position, position + 1, position + 2].forEach(p => shown[p] !== undefined && wantTouch(shown[p]));
     prefetch(shown.slice(Math.max(0, position - 6), position + 7));
     arrange(position);
   }, { sizes: HOMEPAGE_SIZES, spring: 18 });
-  arrange(0);
+  // Phones: the focus sits mid-track and stays there while a finger moves the links past it.
+  const middle = window.innerWidth < 600 ? Math.min(indexes.length - 1, Math.floor(view.visibleCount() / 4)) : 0;
+  if (middle > 0) view.focus(middle); else arrange(0);
   prefetch(shown.slice(0, view.visibleCount() + 6));
 }
 mount(shown);
@@ -164,11 +176,13 @@ function runSearch() {
 }
 search.addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 80); });
 search.addEventListener('search', runSearch);   // the clear (x) button
-search.addEventListener('keydown', event => {
-  if (event.key === 'Enter') { event.preventDefault(); runSearch(); if (shown.length) window.location.href = data[shown[0]].url; }
-  if (event.key === 'Escape') { search.value = ''; runSearch(); }
-  if (event.key === 'ArrowDown') { event.preventDefault(); board.focus(); }
-});
+if (!outside) {
+  search.addEventListener('keydown', event => {
+    if (event.key === 'Enter') { event.preventDefault(); runSearch(); if (shown.length) window.location.href = data[shown[0]].url; }
+    if (event.key === 'Escape') { search.value = ''; runSearch(); }
+    if (event.key === 'ArrowDown') { event.preventDefault(); board.focus(); }
+  });
+}
 // Typing anywhere on the page (nowhere else to type) starts a search.
 document.addEventListener('keydown', event => {
   if (event.target !== document.body || event.ctrlKey || event.metaKey || event.altKey || event.key.length !== 1) return;

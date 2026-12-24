@@ -2,19 +2,21 @@
    Scoped to #serpentine-root (go has its own .card). The engine moves each .card with transform; all growing happens
    on the inner .face, so the engine's transform is never scaled. Cheap paint: no shadows or gradients on small pills. */
 html.js-ready #serpentine-root .static-links { display: none; }
-#serpentine-root { position: relative; min-height: 320px; }
-#serpentine-root .shell { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
+#serpentine-root { position: relative; }
+#serpentine-root .shell { display: grid; grid-template-rows: auto auto auto; }
 #serpentine-root .search { justify-self: center; width: min(560px, 100%); margin: 2px 0 4px; padding: 9px 18px; border: 1px solid rgba(35, 39, 47, .18);
   border-radius: 999px; background: #fff; color: #1d222a; font: inherit; font-size: 1rem; outline: none; }
 #serpentine-root .search:focus { border-color: #476f97; box-shadow: 0 0 0 3px rgba(71, 111, 151, .22); }
-#serpentine-root .cards { position: relative; min-height: 0; outline: none; touch-action: pan-x pinch-zoom; }
+#serpentine-root .cards { position: relative; min-height: 0; overflow: visible; outline: none; touch-action: pan-x pinch-zoom; }
 #serpentine-root .cards:focus-visible { outline: 2px solid #476f97; outline-offset: -3px; border-radius: 14px; }
 #serpentine-root .hint { margin: 0; padding: 2px 4px 4px; color: #5c6470; font-size: .76rem; font-variant-numeric: tabular-nums; }
 
 /* ---- the card: an anchor the engine moves; it draws nothing itself ---- */
 #serpentine-root .card { position: absolute; top: 0; left: 0; display: block; margin: 0; padding: 0; border: 0; border-radius: 0;
   background: none; box-shadow: none; color: #171b21; text-decoration: none; z-index: 1;
-  will-change: transform; contain: layout style; -webkit-tap-highlight-color: transparent; }
+  contain: layout style; -webkit-tap-highlight-color: transparent; }
+#serpentine-root .card:not([data-off]) { will-change: transform; }   /* a layer only for the 16 on the track */
+#serpentine-root .card[data-off] { display: none; }
 #serpentine-root .card::before, #serpentine-root .card::after { content: none; }   /* go's panel handle */
 #serpentine-root .card[hidden] { display: none; }
 #serpentine-root .face { --grow: 1; position: absolute; inset: 0; display: flex; align-items: center; gap: 9px; padding: 0 12px 0 10px;

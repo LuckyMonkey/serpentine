@@ -79,7 +79,7 @@ export function mountSerpentine(
       if (w.translate !== lift) { card.style.translate = lift; w.translate = lift; }
       const alpha = opacity === 1 ? '1' : opacity.toFixed(3);
       if (w.opacity !== alpha) { card.style.opacity = alpha; w.opacity = alpha; }
-      if (!w.visible) { card.style.visibility = 'visible'; w.visible = true; }
+      if (!w.visible) { card.style.visibility = 'visible'; delete card.dataset.off; w.visible = true; }
       const live = opacity === 1;
       if (w.live !== live) {
         card.style.pointerEvents = live ? 'auto' : 'none';
@@ -98,6 +98,7 @@ export function mountSerpentine(
       const w = written[index];
       if (visible.has(index) || (!w.visible && !w.live)) return;
       card.style.visibility = 'hidden';
+      card.dataset.off = '';   // hosts may take it out of layout (display:none): off-track cards then cost nothing
       card.style.pointerEvents = 'none';
       card.tabIndex = -1;
       card.setAttribute('aria-hidden', 'true');
